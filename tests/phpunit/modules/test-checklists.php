@@ -148,7 +148,7 @@ class o2ChecklistsTest extends WP_UnitTestCase {
 			'itemHash'         => $creator->hash_line( 'o old' ),
 			'itemHashInstance' => 0,
 			'command'          => $command,
-			'arg1'             => 'echo $1 \\1',
+			'arg1'             => wp_slash( "don't echo $1 \\1" ),
 		);
 
 		try {
@@ -163,8 +163,62 @@ class o2ChecklistsTest extends WP_UnitTestCase {
 
 	public static function provide_ajax_commands_that_write_task_text() {
 		return array(
-			'update' => array( 'update', 'o echo $1 \\1' ),
-			'add'    => array( 'add', "o old\no echo $1 \\1" ),
+			'update' => array( 'update', "o don't echo $1 \\1" ),
+			'add'    => array( 'add', "o old\no don't echo $1 \\1" ),
 		);
+	}
+
+	/**
+	 * @dataProvider provide_object_types
+	 */
+	public function test_a_task_saved_inline_keeps_its_text_after_another_task_changes( $object_type ) {
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$post_id   = $this->factory->post->create( array( 'post_content' => "o one\no two" ) );
+		$object_id = 'post' === $object_type ? $post_id : $this->factory->comment->create( array(
+			'comment_post_ID' => $post_id,
+			'user_id'         => get_current_user_id(),
+			'comment_content' => "o one\no two",
+		) );
+
+		$this->send_checklist_command( $object_type, $object_id, 'o one', 'update', "don't a\\b $1" );
+		$this->send_checklist_command( $object_type, $object_id, 'o two', 'check', 'true' );
+
+		$this->assertStringStartsWith( "o don't a\\b $1\nx two", $this->list_creator->get_object_content( $object_type, $object_id ) );
+	}
+
+	public static function provide_object_types() {
+		return array(
+			'post'    => array( 'post' ),
+			'comment' => array( 'comment' ),
+		);
+	}
+
+	private function send_checklist_command( $object_type, $object_id, $line, $command, $arg1 ) {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', function () {
+			return function () {
+				throw new RuntimeException( 'sent' );
+			};
+		} );
+		$_POST['data'] = wp_slash( array(
+			'objectID'         => $object_id,
+			'objectType'       => $object_type,
+			'nonce'            => wp_create_nonce( 'o2_nonce' ),
+			'itemHash'         => $this->list_creator->hash_line( $line ),
+			'itemHashInstance' => 0,
+			'command'          => $command,
+			'arg1'             => $arg1,
+		) );
+
+		try {
+			ob_start();
+			$this->list_creator->on_ajax();
+		} catch ( RuntimeException $e ) {
+		} finally {
+			ob_end_clean();
+			unset( $_POST['data'] );
+			remove_all_filters( 'wp_die_ajax_handler' );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+		}
 	}
 }
