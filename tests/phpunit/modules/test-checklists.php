@@ -1,5 +1,11 @@
 <?php
 
+if ( ! class_exists( 'SyntaxHighlighter' ) ) {
+	class SyntaxHighlighter {
+		public $shortcodes = array( 'code' );
+	}
+}
+
 class o2ChecklistsTest extends WP_UnitTestCase {
 
 	private $list_creator;
@@ -87,5 +93,30 @@ class o2ChecklistsTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'disabled', $rendered, 'The checkbox should be disabled' );
 		$this->assertFalse( $this->list_creator->current_user_can_edit_checklist( 'comment', '' ) );
+	}
+
+	function test_a_block_on_a_checklist_line_shows_as_text_in_the_item_text_attribute() {
+		$rendered = $this->list_creator->parse_lists( 'o task <pre>a < b</pre>' );
+
+		$this->assertStringContainsString( "data-item-text='task &lt;pre&gt;a &lt; b&lt;/pre&gt;'", $rendered );
+		$this->assertStringNotContainsString( '[preserved_text', $rendered );
+	}
+
+	function test_a_block_nested_in_another_is_restored() {
+		$GLOBALS['SyntaxHighlighter'] = new SyntaxHighlighter();
+
+		$rendered = $this->list_creator->parse_lists( "- a\n<pre>[code]x[/code]</pre>" );
+		unset( $GLOBALS['SyntaxHighlighter'] );
+
+		$this->assertStringContainsString( '<pre>[code]x[/code]</pre>', $rendered );
+		$this->assertStringNotContainsString( '[preserved_text', $rendered );
+	}
+
+	function test_the_placeholder_is_the_same_on_every_request() {
+		// on_ajax() matches checklist line hashes that include the placeholder.
+		$this->assertSame(
+			( new o2_List_Creator() )->preserve_text( '<pre>code</pre>' ),
+			( new o2_List_Creator() )->preserve_text( '<pre>code</pre>' )
+		);
 	}
 }
