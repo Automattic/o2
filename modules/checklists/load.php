@@ -205,7 +205,8 @@ class o2_List_Creator {
 	}
 
 	function preserve_text_callback( $matches ) {
-		$hash = md5( $matches[0] );
+		// Keyed, so a placeholder typed into the content can never match a preserved block.
+		$hash = hash_hmac( 'md5', $matches[0], 'o2_checklist' . wp_salt() );
 		$this->preserved_text[$hash] = $matches[0];
 		return "[preserved_text $hash /]";
 	}
@@ -253,7 +254,7 @@ class o2_List_Creator {
 			$item = "<li class='o2-task-item o2-task-sortable {$completed_class}'"
 				. " data-item-hash='" . esc_attr( $line_hash ) . "'"
 				. " data-hash-instance='" . esc_attr( $instance ) . "'"
-				. " data-item-text='" . esc_attr( $item_text ) . "'"
+				. " data-item-text='" . esc_attr( $this->restore_text( $item_text ) ) . "'"
 				. " >";
 
 			$checked = checked( $completed, true, false );
@@ -328,7 +329,8 @@ class o2_List_Creator {
 
 	function restore_text_callback( $matches ) {
 		if ( isset( $this->preserved_text[$matches[1]] ) ) {
-			return $this->preserved_text[$matches[1]];
+			// A block preserved by an earlier pass can sit inside this one.
+			return $this->restore_text( $this->preserved_text[ $matches[1] ] );
 		}
 
 		return $matches[0];
