@@ -119,4 +119,52 @@ class o2ChecklistsTest extends WP_UnitTestCase {
 			( new o2_List_Creator() )->preserve_text( '<pre>code</pre>' )
 		);
 	}
+
+	/**
+	 * @dataProvider provide_ajax_commands_that_write_task_text
+	 */
+	function test_task_text_saved_from_the_inline_editor_is_kept_literally( $command, $expected ) {
+		$creator = new class() extends o2_List_Creator {
+			public $saved = null;
+
+			public function current_user_can_edit_checklist( $object_type, $object_id ) {
+				return true;
+			}
+
+			function get_object_content( $object_type, $object_ID ) {
+				return 'o old';
+			}
+
+			function update_object_content( $object_type, $object_ID, $updated_content ) {
+				$this->saved = $updated_content;
+				throw new RuntimeException( 'saved' );
+			}
+		};
+
+		$_POST['data'] = array(
+			'objectID'         => 1,
+			'objectType'       => 'post',
+			'nonce'            => wp_create_nonce( 'o2_nonce' ),
+			'itemHash'         => $creator->hash_line( 'o old' ),
+			'itemHashInstance' => 0,
+			'command'          => $command,
+			'arg1'             => 'echo $1 \\1',
+		);
+
+		try {
+			$creator->on_ajax();
+		} catch ( RuntimeException $e ) {
+		} finally {
+			unset( $_POST['data'] );
+		}
+
+		$this->assertSame( $expected, $creator->saved );
+	}
+
+	public static function provide_ajax_commands_that_write_task_text() {
+		return array(
+			'update' => array( 'update', 'o echo $1 \\1' ),
+			'add'    => array( 'add', "o old\no echo $1 \\1" ),
+		);
+	}
 }
