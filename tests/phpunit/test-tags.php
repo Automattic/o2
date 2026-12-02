@@ -33,4 +33,10 @@ class TagsTest extends WP_UnitTestCase {
 
 		$this->assertEquals( 1, $dom->getElementsByTagName( 'a' )->length );
 	}
+
+	function test_tag_links_keeps_brackets_in_attributes_escaped() {
+		$content = '<a title="Q&amp;A &lt;!-- &gt; &lt;b&gt;x&lt;/b&gt; --&gt;">hi</a>';
+
+		$this->assertSame( $content, o2_Tags::tag_links( $content ) );
+	}
 }
