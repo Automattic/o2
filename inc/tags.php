@@ -236,6 +236,20 @@ class o2_Tags extends o2_Terms_In_Comments {
 			$textNode->parentNode->removeChild( $textNode );
 		}
 
+		// libxml copies <!-- ... --> in attribute values out unescaped, so swap the brackets for random tokens and escape them after.
+		$swapped = false;
+		foreach ( $xpath->query( '//@*' ) as $attr ) {
+			if ( false !== strpos( $attr->value, '<!--' ) ) {
+				if ( ! $swapped ) {
+					$token   = bin2hex( random_bytes( 8 ) );
+					$lt      = "o2lt{$token}";
+					$gt      = "o2gt{$token}";
+					$swapped = true;
+				}
+				$attr->textContent = str_replace( array( '<', '>' ), array( $lt, $gt ), $attr->value );
+			}
+		}
+
 		$html = '';
 
 		// Sometime, DOMDocument will put things in the head instead of the body.
@@ -249,6 +263,10 @@ class o2_Tags extends o2_Terms_In_Comments {
 			foreach ( $list->item( 0 )->childNodes as $node ) {
 				$html .= $dom->saveHTML( $node );
 			}
+		}
+
+		if ( $swapped ) {
+			$html = str_replace( array( $lt, $gt ), array( '&lt;', '&gt;' ), $html );
 		}
 
 		return $html;
