@@ -507,7 +507,7 @@ class o2 {
 			the_post();
 
 			$fragment = o2_Fragment::get_fragment( $post );
-			?><script class='o2-data' type='application/json' style='display:none;'><?php echo json_encode( $fragment ); ?></script><?php
+			echo "<script class='o2-data' type='application/json' style='display:none;'>" . json_encode( $fragment, JSON_HEX_TAG ) . '</script>';
 		}
 	}
 
@@ -798,7 +798,7 @@ class o2 {
 		global $o2_userdata;
 		if ( is_array( $o2_userdata ) && count( $o2_userdata ) > 0 ) {
 			echo "<script class='o2-user-data' type='application/json' style='display:none'>";
-			echo json_encode( $o2_userdata );
+			echo json_encode( $o2_userdata, JSON_HEX_TAG );
 			echo "</script>\n";
 		}
 
@@ -918,7 +918,7 @@ class o2 {
 
 			// Append the encoded conversation to the content in a hidden script block
 			$content .= "<script class='o2-data' id='o2-data-{$post->ID}' data-post-id='{$post->ID}' type='application/json' style='display:none'>";
-			$content .= json_encode( $conversation );
+			$content .= json_encode( $conversation, JSON_HEX_TAG );
 			$content .= "</script>\n";
 		}
 
