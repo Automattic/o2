@@ -22,7 +22,8 @@ o2.Utilities.rawToFiltered = function( raw, context ) {
 
 	filtered = filtered.replace( /BRABCXYZ/g, '<br />' );
 
-	return filtered;
+	// The rewrites above can turn sanitized text back into markup, so sanitize the result again.
+	return stripUnsafeHTML( filtered, context, { p: {}, br: {}, pre: { 'class': true } } );
 };
 
 o2.Utilities.htmlSpecialChars = function( str ) {
@@ -36,7 +37,7 @@ o2.Utilities.containsHTML = function( str ) {
 	return str !== stripUnsafeHTML( str, 'stripall' );
 };
 
-function stripUnsafeHTML( html, context ) {
+function stripUnsafeHTML( html, context, extraTags ) {
 	var parsed = true;
 	var doc;
 
@@ -62,18 +63,29 @@ function stripUnsafeHTML( html, context ) {
 
 	if ( ! parsed ) {
 		// Something went horribly wrong. Strip everything that looks like a tag, let the server sort it out.
-		return html.replace( /<.*?>/g, '' );
+		return html.replace( /<[\s\S]*?>/g, '' ).replace( /</g, '&lt;' );
 	}
 
 	if ( 'stripall' === context ) {
 		return doc.body.textContent;
 	}
 
-	return removeUnsafeNodes( doc.body, context ).innerHTML;
+	return removeUnsafeNodes( doc.body, context, extraTags || {} ).innerHTML;
 }
 
-function removeUnsafeNodes( node, context ) {
-	var newNode, childNode, ii, attr;
+function isScriptURL( name, value ) {
+	var link = document.createElement( 'a' );
+
+	if ( ! /^(href|src|action|formaction|data|poster|xlink:href|cite|longdesc|usemap)$/.test( name ) ) {
+		return false;
+	}
+
+	link.href = value;
+	return /^(javascript|vbscript|data):$/.test( link.protocol );
+}
+
+function removeUnsafeNodes( node, context, extraTags ) {
+	var newNode, childNode, ii, attr, allowed, extra;
 	var name = node.nodeName.toLowerCase();
 
 
@@ -82,9 +94,9 @@ function removeUnsafeNodes( node, context ) {
 		return node;
 	}
 
-	// HTML comments are always safe.
+	// Drop HTML comments: a later text rewrite can turn `<!--` into text and expose what they hide.
 	if ( '#comment' === name ) {
-		return node;
+		return document.createTextNode( '' );
 	}
 
 	if ( ! ( context in o2Config.allowedTags ) ) {
@@ -95,7 +107,9 @@ function removeUnsafeNodes( node, context ) {
 	if ( 'body' === name ) {
 			newNode = document.createElement( 'body' );
 	} else {
-		if ( ! ( name in o2Config.allowedTags[ context ] ) ) {
+		allowed = o2Config.allowedTags[ context ][ name ];
+		extra = extraTags[ name ];
+		if ( ! allowed && ! extra ) {
 			// This tag is not allowed.
 			return document.createTextNode( node.textContent );
 		}
@@ -106,7 +120,7 @@ function removeUnsafeNodes( node, context ) {
 		// Copy the whitelisted attributes
 		for ( ii = 0; ii < node.attributes.length; ii++ ) {
 			attr = node.attributes.item( ii );
-			if ( o2Config.allowedTags[ context ][ name ][ attr.name ] ) {
+			if ( ( ( allowed && allowed[ attr.name ] ) || ( extra && extra[ attr.name ] ) ) && ! isScriptURL( attr.name, attr.value ) ) {
 				newNode.setAttribute( attr.name, attr.value );
 			}
 		}
@@ -115,7 +129,7 @@ function removeUnsafeNodes( node, context ) {
 	// Sanitise the child nodes
 	while ( node.childNodes.length > 0 ) {
 		childNode = node.removeChild( node.firstChild );
-		newNode.appendChild( removeUnsafeNodes( childNode, context ) );
+		newNode.appendChild( removeUnsafeNodes( childNode, context, extraTags ) );
 	}
 
 	return newNode;
