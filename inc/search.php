@@ -10,49 +10,49 @@ class o2_Search {
 	function __construct() {
 
 		// Bind search query filters
-		add_filter( 'posts_distinct', array( &$this, 'search_comments_distinct' ) );
-		add_filter( 'posts_where',    array( &$this, 'search_comments_where'    ) );
-		add_filter( 'posts_join',     array( &$this, 'search_comments_join'     ) );
+		add_filter( 'posts_search', array( &$this, 'search_comments' ), 10, 2 );
 	}
 
-	function search_comments_distinct( $distinct ) {
-		global $wp_query;
-		if ( ! empty( $wp_query->query_vars['s'] ) )
-			return 'DISTINCT';
-	}
+	/**
+	 * Let the main search query match posts through their approved comments.
+	 *
+	 * @param string   $search Search SQL for the WHERE clause.
+	 * @param WP_Query $query  The query being built.
+	 * @return string
+	 */
+	public function search_comments( $search, $query ) {
+		global $wpdb;
 
-	function search_comments_where( $where ) {
-		global $wp_query, $wpdb;
-
-		$q = $wp_query->query_vars;
-		if ( empty( $q['s'] ) )
-			return $where;
-		$n = empty( $q['exact'] ) ? '%' : '';
-
-		$search = array( "comment_post_ID = $wpdb->posts.ID AND comment_approved = '1'" );
-
-		foreach ( (array) $q['search_terms'] as $term ) {
-			$term     = $n . $wpdb->esc_like( $term ) . $n;
-			$search[] = $wpdb->prepare( "( comment_content LIKE %s )", $term );
+		if ( empty( $search ) || ! $query->is_search() || ! $query->is_main_query() ) {
+			return $search;
 		}
 
-		$search = " OR ( " . implode( " AND ", $search ) . " )";
-		// $where = preg_replace( "/\bor\b/i", "$search OR", $where, 1 );
-		$where = preg_replace_callback( "/\bor\b/i",
-			function( $matches ) use ( $search ) {
-				return "$search OR";
-			},
-			$where
-		);
-		$where = str_replace( ')) AND ((', ')) OR ((', $where );
+		$n = $query->get( 'exact' ) ? '' : '%';
 
-		return $where;
-	}
+		foreach ( array_unique( (array) $query->get( 'search_terms' ) ) as $term ) {
+			$like = $n . $wpdb->esc_like( $term ) . $n;
 
-	function search_comments_join( $join ) {
-		global $wp_query, $wpdb, $request;
-		if ( ! empty( $wp_query->query_vars['s'] ) )
-			$join .= " LEFT JOIN $wpdb->comments ON ( comment_post_ID = ID  AND comment_approved =  '1' )";
-		return $join;
+			// Find the term's group by its first column condition; exclusion groups use NOT LIKE and never match.
+			$needles = array(
+				$wpdb->prepare( "({$wpdb->posts}.post_title LIKE %s)", $like ),
+				$wpdb->prepare( "({$wpdb->posts}.post_excerpt LIKE %s)", $like ),
+				$wpdb->prepare( "({$wpdb->posts}.post_content LIKE %s)", $like ),
+			);
+			foreach ( $needles as $needle ) {
+				if ( false === strpos( $search, $needle ) ) {
+					continue;
+				}
+
+				$comment_match = $wpdb->prepare(
+					"EXISTS ( SELECT 1 FROM {$wpdb->comments} c WHERE c.comment_post_ID = {$wpdb->posts}.ID AND c.comment_approved = '1' AND c.comment_content LIKE %s )",
+					$like
+				);
+
+				$search = str_replace( $needle, "($needle OR $comment_match)", $search );
+				break;
+			}
+		}
+
+		return $search;
 	}
 }
