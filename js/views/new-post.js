@@ -103,7 +103,7 @@ o2.Views.FrontSidePost = ( function( $ ) {
 				unixtime: Math.round( +new Date() / 1000 ),
 				contentRaw: contentRaw,
 				titleRaw: titleRaw,
-				titleFiltered: titleRaw,
+				titleFiltered: _.escape( titleRaw ),
 				contentFiltered: contentFiltered,
 				isFollowing: isFollowing,
 				disableAutoTitle: o2Editor.isFirefox, // Force auto-title off in Firefox
