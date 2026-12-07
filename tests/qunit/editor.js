@@ -84,3 +84,34 @@ QUnit.test( 'rebuild does not run markup from a placeholder that jQuery would pa
 		done();
 	}, 500 );
 } );
+
+QUnit.test( 'preview runs only for an editor o2 built', function( assert ) {
+	var fixture = jQuery( '#qunit-fixture' ),
+		ajax = jQuery.ajax,
+		requests = 0;
+
+	jQuery.ajax = function() {
+		requests++;
+	};
+	o2.options.readURL = '/read';
+	o2.strings.previewPlaceholder = 'Loading preview';
+
+	// Post content that copies the editor's markup.
+	fixture.html(
+		'<div class="o2-editor" id="planted"><textarea class="o2-editor-text">&lt;b&gt;x&lt;/b&gt;</textarea>' +
+		'<div class="o2-editor-preview"></div><a href="#" class="o2-editor-preview-button">Show details</a></div>' +
+		'<div class="o2-editor" id="real"><textarea class="o2-editor">x</textarea>' +
+		'<a href="#" class="o2-editor-preview-button">Preview</a></div>'
+	);
+	o2Editor.detectAndRender( fixture.find( '#real' ) );
+
+	o2Editor.showPreview.call( fixture.find( '#planted .o2-editor-preview-button' )[0], jQuery.Event( 'click' ) );
+	assert.strictEqual( requests, 0, 'copied editor markup sends no preview request' );
+
+	o2Editor.showPreview.call( fixture.find( '#real .o2-editor-preview-button' )[0], jQuery.Event( 'click' ) );
+	assert.strictEqual( requests, 1, 'a real editor still previews' );
+
+	jQuery.ajax = ajax;
+	delete o2.options.readURL;
+	delete o2.strings.previewPlaceholder;
+} );

@@ -375,7 +375,7 @@ o2.Views.Post = ( function( $ ) {
 
 			modelToSave.contentFiltered = o2.Utilities.rawToFiltered( modelToSave.contentRaw, 'post' );
 			modelToSave.titleRaw = this.$post().find( '.o2-title' ).val();
-			modelToSave.titleFiltered = modelToSave.titleRaw;
+			modelToSave.titleFiltered = _.escape( modelToSave.titleRaw );
 			modelToSave.postFormat = this.options.viewFormat; // retrieve from the view
 
 			if ( modelToSave.contentRaw.length < 1 ) {

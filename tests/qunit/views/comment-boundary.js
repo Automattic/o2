@@ -210,6 +210,21 @@ QUnit.test( 'onSave stores the post\'s own content, not a comment posing as the 
 	assert.strictEqual( sent.titleRaw, 'own title', 'and so does the title' );
 } );
 
+QUnit.test( 'onSave escapes the title it renders before the server replies', function( assert ) {
+	var sent = {},
+		fixture = jQuery( '#qunit-fixture' ).html(
+			'<div class="o2-post"><input class="o2-title"><textarea class="o2-editor-text">body</textarea></div>'
+		),
+		underTest = o2PostUnderTest( fixture );
+
+	fixture.find( '.o2-title' ).val( '<img src="x">' );
+	underTest.view.model.save = function( attrs ) { sent = attrs; };
+	o2.Views.Post.prototype.onSave.call( underTest.view, o2ClickOn( fixture.find( '.o2-editor-text' )[ 0 ] ) );
+
+	assert.strictEqual( sent.titleRaw, '<img src="x">', 'the title is saved as typed' );
+	assert.strictEqual( sent.titleFiltered, '&lt;img src=&quot;x&quot;&gt;', 'the optimistic title is escaped' );
+} );
+
 QUnit.module( 'Views.Comment ownership boundary', {
 	beforeEach: function() {
 		this.restoreGlobals = o2StubGlobals();
