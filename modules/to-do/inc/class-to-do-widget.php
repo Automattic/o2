@@ -288,12 +288,12 @@ class o2_ToDos_Widget extends WP_Widget {
 		?>
 
 		<script class='o2-resolved-posts-data' type='application/json' style='display:none;'>
-		<?php echo json_encode( $data ); ?>
+		<?php echo json_encode( $data, JSON_HEX_TAG ); ?>
 
 		</script>
 
 		<script class='o2-resolved-posts-found' type='application/json' style='display:none;'>
-		<?php echo json_encode( $found ); ?>
+		<?php echo json_encode( $found, JSON_HEX_TAG ); ?>
 
 		</script>
 

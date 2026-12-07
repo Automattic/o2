@@ -246,7 +246,7 @@ function o2_live_comments_widget_footer_bootstrap() {
 	}
 
 	echo "<script class='o2-live-widget-bootstrap-data' type='application/json' style='display:none'>";
-	echo json_encode( $live_bootstrap );
+	echo json_encode( $live_bootstrap, JSON_HEX_TAG );
 	echo "</script>\n";
 
 	// split this and the widgets init out into a separate class.  maybe rename the containing directory to simply live-comments
