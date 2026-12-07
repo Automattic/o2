@@ -479,7 +479,7 @@ class o2_Xposts extends o2_Terms_In_Comments {
 		}
 
 		$post_title = wp_kses( $post->post_title, array() ); // Used as anchor text for display back to original post
-		$post_long_content = trim( wp_html_excerpt( $post->post_content, 800 ) ) . '&hellip;'; // Add short preview to the original post's full content
+		$post_long_content = '' === (string) $post->post_password ? trim( wp_html_excerpt( $post->post_content, 800 ) ) . '&hellip;' : ''; // Add short preview to the original post's full content, never for a password-protected post
 
 		// Avoid triggering display re-filters for mentions and xposts
 		$post_title = str_replace( array( '#', '@', '+' ), array( '&#35;', '&#64;', '&#43;' ), $post_title );
