@@ -59,6 +59,39 @@ class NoPrivWriteAPITest extends WP_UnitTestCase {
 		$this->assertSame( 'logged_out', $response['data']['error'] );
 	}
 
+	function test_create_comment_gives_one_reply_for_posts_the_caller_cannot_read() {
+		$posts = array(
+			'missing'  => 999999999,
+			'draft'    => $this->factory->post->create( array( 'post_status' => 'draft' ) ),
+			'trash'    => $this->factory->post->create( array( 'post_status' => 'trash' ) ),
+			'private'  => $this->factory->post->create( array( 'post_status' => 'private' ) ),
+			'password' => $this->factory->post->create( array( 'post_password' => 'secret' ) ),
+		);
+		wp_set_current_user( 0 );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', array( $this, 'get_die_handler' ) );
+		$request_method            = $_SERVER['REQUEST_METHOD'] ?? null;
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+
+		$replies = array();
+		foreach ( $posts as $state => $post_id ) {
+			$message = json_decode( '{"type":"comment","postID":' . $post_id . ',"parentID":0,"contentRaw":"Hello","author":{"name":"Jane","email":"jane@example.com","url":""}}' );
+			ob_start();
+			try {
+				o2_NoPriv_Write_API::create_comment( $message );
+			} catch ( WPDieException $e ) {
+				// Expected, die_failure() ends the request.
+			}
+			$replies[ $state ] = ob_get_clean();
+		}
+		$_SERVER['REQUEST_METHOD'] = $request_method;
+
+		$expected = '{"success":false,"data":{"error":"comment_failed","errorText":"Failed to post comment."}}';
+		foreach ( $replies as $state => $reply ) {
+			$this->assertSame( $expected, $reply, $state );
+		}
+	}
+
 	function get_die_handler() {
 		return array( $this, 'die_handler' );
 	}
