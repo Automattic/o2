@@ -325,5 +325,32 @@ class TermsInCommentsTest extends WP_UnitTestCase {
 		$this->assertContains( 'sharedtag', $tag_names(), 'The other approved comment keeps the tag' );
 		wp_set_comment_status( $second, 'spam' );
 		$this->assertNotContains( 'sharedtag', $tag_names(), 'The tag goes with the last approved comment that had it' );
+
+		$comment( 'Keep #keptcommenttag', 1 );
+		$deleted = $comment( 'Gone #deletedtag #keptcommenttag #boxtag', 1 );
+		wp_delete_comment( $deleted, true );
+		$this->assertNotContains( 'deletedtag', $tag_names(), 'Deleting a comment outright drops the tag only it added' );
+		$this->assertContains( 'keptcommenttag', $tag_names(), 'A tag another approved comment has stays' );
+
+		$trashed = $comment( 'Mine #flagofftag', 1 );
+		add_filter( 'o2_should_process_terms', '__return_false' );
+		wp_trash_comment( $trashed );
+		remove_filter( 'o2_should_process_terms', '__return_false' );
+		$this->assertNotContains( 'flagofftag', $tag_names(), 'Turning term processing off does not keep a trashed comment\'s tag' );
+
+		$parent      = $comment( 'Parent #parenttag', 1 );
+		$placeholder = function ( $comment_id ) use ( $post_id, $parent ) {
+			if ( (int) $comment_id === (int) $parent ) {
+				wp_insert_comment( array(
+					'comment_post_ID'  => $post_id,
+					'comment_content'  => 'This comment was deleted.',
+					'comment_approved' => 1,
+				) );
+			}
+		};
+		add_action( 'delete_comment', $placeholder );
+		wp_delete_comment( $parent, true );
+		remove_action( 'delete_comment', $placeholder );
+		$this->assertNotContains( 'parenttag', $tag_names(), 'A placeholder inserted while the parent is deleted does not bring its tag back' );
 	}
 }
