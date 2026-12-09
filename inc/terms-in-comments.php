@@ -130,8 +130,22 @@ class o2_Terms_In_Comments {
 			return;
 		}
 
-		$kept    = array_map( 'sanitize_title', array_merge( (array) $this->content_terms( $post ), (array) $this->get_comment_meta( array( 'post_id' => $post_id ) ) ) );
-		$dropped = array_diff( $added, $kept );
+		$dropped  = array_diff( $added, array_map( 'sanitize_title', (array) $this->content_terms( $post ) ) );
+		$approved = get_comments(
+			array(
+				'post_id' => $post_id,
+				'status'  => 'approve',
+				'fields'  => 'ids',
+			)
+		);
+		foreach ( $approved as $other_id ) {
+			// Another approved comment with the tag takes it over, so it can take it back later.
+			$taken_over = array_intersect( $dropped, array_map( 'sanitize_title', (array) get_comment_meta( $other_id, $this->meta_key ) ) );
+			foreach ( $taken_over as $slug ) {
+				add_comment_meta( $other_id, $this->added_meta_key(), $slug );
+			}
+			$dropped = array_diff( $dropped, $taken_over );
+		}
 		if ( empty( $dropped ) ) {
 			return;
 		}
