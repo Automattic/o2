@@ -394,6 +394,10 @@ class o2_Xposts extends o2_Terms_In_Comments {
 	 * @return void
 	 */
 	function process_xcomment( $comment_id, $comment ) {
+		if ( '1' !== (string) $comment->comment_approved ) {
+			return;
+		}
+
 		$subdomains = $this->find_xposts( $comment->comment_content );
 		if ( !$subdomains )
 			return;
@@ -507,11 +511,17 @@ class o2_Xposts extends o2_Terms_In_Comments {
 
 		switch_to_blog( $_blog_id );
 
+		// Check the content's author, not whoever published or approved it.
+		if ( ! $author || ! user_can( $author, 'edit_posts' ) ) {
+			restore_current_blog();
+			return;
+		}
+
 		if ( $post_parent_id ) {
 			// Create comment on original xpost
 			$args = array(
 				'comment_post_ID' => $post_parent_id,
-				'user_id' => get_current_user_id(),
+				'user_id' => $author,
 				'comment_content' => $post_content,
 			);
 
@@ -526,10 +536,6 @@ class o2_Xposts extends o2_Terms_In_Comments {
 			// Log the original comment permalink for filtering permalinks later
 			update_comment_meta( $new_id, 'xcomment_original_permalink', $x_permalink );
 		} else {
-			// Create new xpost
-			if ( ! current_user_can( 'edit_posts' ) )
-				return;
-
 			$args = array(
 				'post_name'    => 'xpost-' . $post->post_name,
 				'post_content' => $post_content,
