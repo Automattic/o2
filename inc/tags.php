@@ -280,6 +280,10 @@ class o2_Tags extends o2_Terms_In_Comments {
 		return $this->gather_all_tags( $post );
 	}
 
+	function content_terms( $post ) {
+		return o2_Tags::find_tags( $post->post_content, true );
+	}
+
 	function update_comment_terms( $comment_id, $comment ) {
 		$tags = array();
 
