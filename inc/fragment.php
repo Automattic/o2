@@ -710,15 +710,17 @@ class o2_Fragment {
 	  * Useful for sticky state change, resolved state change, etc.
 	  */
 	public static function bump_post( $post_id, $post_content = '' ) {
-		// We need to pass post_content ourselves to wp_update_post
-		// to avoid it re-encoding already encoded content (e.g. &lt; -> &amp;lt;)
-		// when "bumping" a post
 		if ( empty( $post_content ) ) {
 			$post = get_post( $post_id );
 			$post_content = $post->post_content;
 		}
-		$post_content = htmlspecialchars_decode( $post_content, ENT_QUOTES );
 		$post_content = apply_filters( 'o2_bump_post_content', $post_content, $post_id );
+
+		// Stored [code] contents are already encoded, so stop SyntaxHighlighter encoding them again.
+		$syntax_highlighter = $GLOBALS['SyntaxHighlighter'] ?? null;
+		if ( is_a( $syntax_highlighter, 'SyntaxHighlighter' ) ) {
+			$syntax_highlighter->content_save_pre_ran = true;
+		}
 
 		// We don't want to create a revision, so remove the wp_save_post_revision post_updated action
 		// before updating the post

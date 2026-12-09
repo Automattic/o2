@@ -600,4 +600,19 @@ class FragmentTest extends WP_UnitTestCase {
 			'Warm cache should take less time than cold cache'
 		);
 	}
+
+	function test_bump_post_keeps_stored_entities() {
+		$content = 'Text &lt;img src=x onerror=alert(1)&gt; and &quot;quotes&quot; &amp; &#039;';
+		$post_id = $this->factory->post->create( array( 'post_content' => $content ) );
+		$stored  = get_post( $post_id )->post_content;
+		$this->assertStringContainsString( '&lt;img', $stored );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+
+		o2_Fragment::bump_post( $post_id );
+		$this->assertSame( $stored, get_post( $post_id )->post_content );
+
+		$checked = $stored . "\n[x] done";
+		o2_Fragment::bump_post( $post_id, $checked );
+		$this->assertSame( $checked, get_post( $post_id )->post_content );
+	}
 }
