@@ -38,7 +38,7 @@ class o2_Terms_In_Comments {
 			add_comment_meta( $comment_id, $this->meta_key, $term );
 		}
 
-		$this->update_terms( $comment->comment_post_ID );
+		$this->update_terms( $comment->comment_post_ID, $comment_id );
 	}
 
 	function transition_comment_status( $new_status, $old_status, $comment ) {
@@ -47,9 +47,9 @@ class o2_Terms_In_Comments {
 		}
 
 		if ( 'approved' === $new_status ) {
-			$this->update_terms( $comment->comment_post_ID );
-		} elseif ( 'approved' === $old_status ) {
 			$this->update_terms( $comment->comment_post_ID, $comment->comment_ID );
+		} elseif ( 'approved' === $old_status ) {
+			$this->drop_comment_terms( $comment->comment_post_ID, $comment->comment_ID );
 		}
 	}
 
@@ -88,7 +88,7 @@ class o2_Terms_In_Comments {
 	 */
 	function update_post_terms( $post_id, $post ) {}
 
-	function update_terms( $post_id, $unapproved_comment_id = 0 ) {
+	function update_terms( $post_id, $comment_id = 0 ) {
 		// if this is an xpost, don't bother updating post terms
 		// (because doing so will strip tags we want to keep)
 		$xpost = get_post_meta( $post_id, '_xpost_original_permalink', true );
@@ -98,22 +98,51 @@ class o2_Terms_In_Comments {
 
 		$comment_meta = $this->get_comment_meta( array( 'post_id' => $post_id ) );
 		$post_meta    = wp_get_post_terms( $post_id, $this->taxonomy, array( 'fields' => 'names' ) );
-
-		if ( $unapproved_comment_id ) {
-			// Drop the terms only this comment contributed: not in the post's own content or another approved comment.
-			$kept      = array_map( 'sanitize_title', array_merge( (array) get_post_meta( $post_id, $this->meta_key ), (array) $comment_meta ) );
-			$dropped   = array_diff( array_map( 'sanitize_title', (array) get_comment_meta( $unapproved_comment_id, $this->meta_key ) ), $kept );
-			$post_meta = array_filter(
-				(array) $post_meta,
-				function ( $name ) use ( $dropped ) {
-					return ! in_array( sanitize_title( $name ), $dropped, true );
-				}
-			);
-		}
-
 		$terms        = array_unique( array_merge( (array) $post_meta, (array) $comment_meta ) );
 
 		wp_set_object_terms( $post_id, $terms, $this->taxonomy );
+
+		if ( $comment_id ) {
+			// Remember the terms this comment added, so it takes back only those if it stops being approved.
+			$before = array_map( 'sanitize_title', (array) $post_meta );
+			$after  = array_map( 'sanitize_title', $terms );
+			$added  = array_diff( array_intersect( array_map( 'sanitize_title', (array) get_comment_meta( $comment_id, $this->meta_key ) ), $after ), $before, (array) get_comment_meta( $comment_id, $this->added_meta_key() ) );
+			foreach ( array_unique( $added ) as $slug ) {
+				add_comment_meta( $comment_id, $this->added_meta_key(), $slug );
+			}
+		}
+	}
+
+	function added_meta_key() {
+		return $this->meta_key . '_added';
+	}
+
+	// The post content's own terms; o2_Tags overrides this because update_post_terms() also returns saved tags.
+	function content_terms( $post ) {
+		return $this->update_post_terms( $post->ID, $post );
+	}
+
+	function drop_comment_terms( $post_id, $comment_id ) {
+		$added = (array) get_comment_meta( $comment_id, $this->added_meta_key() );
+		delete_comment_meta( $comment_id, $this->added_meta_key() );
+		$post = get_post( $post_id );
+		if ( empty( $added ) || ! $post ) {
+			return;
+		}
+
+		$kept    = array_map( 'sanitize_title', array_merge( (array) $this->content_terms( $post ), (array) $this->get_comment_meta( array( 'post_id' => $post_id ) ) ) );
+		$dropped = array_diff( $added, $kept );
+		if ( empty( $dropped ) ) {
+			return;
+		}
+
+		$terms = array_filter(
+			(array) wp_get_post_terms( $post_id, $this->taxonomy, array( 'fields' => 'names' ) ),
+			function ( $name ) use ( $dropped ) {
+				return ! in_array( sanitize_title( $name ), $dropped, true );
+			}
+		);
+		wp_set_object_terms( $post_id, array_values( $terms ), $this->taxonomy );
 	}
 
 

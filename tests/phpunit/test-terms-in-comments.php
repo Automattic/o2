@@ -267,12 +267,16 @@ class TermsInCommentsTest extends WP_UnitTestCase {
 			}
 
 			function update_post_terms( $post_id, $post ) {
+				return array_merge( $this->content_terms( $post ), wp_get_post_tags( $post_id, array( 'fields' => 'slugs' ) ) );
+			}
+
+			function content_terms( $post ) {
 				return o2_Tags::find_tags( $post->post_content );
 			}
 		};
 
 		$post_id = $this->factory->post->create( array( 'post_content' => 'The plan #ownplantag' ) );
-		wp_set_post_tags( $post_id, array( 'ownplantag' ) );
+		wp_set_post_tags( $post_id, array( 'ownplantag', 'boxtag' ) );
 
 		$tag_names = function () use ( $post_id ) {
 			$names = wp_get_post_terms( $post_id, 'post_tag', array( 'fields' => 'names' ) );
@@ -288,18 +292,27 @@ class TermsInCommentsTest extends WP_UnitTestCase {
 		};
 
 		$held = $comment( 'Nice #heldcommenttag', 0 );
-		$this->assertSame( array( 'ownplantag' ), $tag_names(), 'A held comment adds no tags' );
+		$this->assertSame( array( 'boxtag', 'ownplantag' ), $tag_names(), 'A held comment adds no tags' );
 
 		wp_set_comment_status( $held, 'approve' );
-		$this->assertSame( array( 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Approving it adds its tags' );
+		$this->assertSame( array( 'boxtag', 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Approving it adds its tags' );
 
 		$comment( 'Agreed #heldcommenttag', 1 );
 		wp_set_comment_status( $held, 'spam' );
-		$this->assertSame( array( 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Another approved comment still has the tag' );
+		$this->assertSame( array( 'boxtag', 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Another approved comment still has the tag' );
 
-		$solo = $comment( 'Also #solocommenttag #ownplantag', 1 );
+		$solo = $comment( 'Also #solocommenttag #boxtag', 1 );
 		$this->assertContains( 'solocommenttag', $tag_names() );
 		wp_set_comment_status( $solo, 'trash' );
-		$this->assertSame( array( 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Trashing drops only the tag no other source has' );
+		$this->assertSame( array( 'boxtag', 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Trashing drops only the tag it added, not one the post already had' );
+
+		$saved = $comment( 'Later #savedtag', 1 );
+		wp_update_post( array( 'ID' => $post_id, 'post_content' => 'The plan #ownplantag, revised' ) );
+		wp_set_comment_status( $saved, 'hold' );
+		$this->assertNotContains( 'savedtag', $tag_names(), 'Saving the post does not make a comment tag the post\'s own' );
+
+		$edited = $comment( 'First #oldcommenttag', 1 );
+		wp_update_comment( array( 'comment_ID' => $edited, 'comment_content' => 'Then #newcommenttag', 'comment_approved' => 0 ) );
+		$this->assertSame( array( 'boxtag', 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Editing and unapproving together drops the old tag and adds no new one' );
 	}
 }
