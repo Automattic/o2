@@ -67,8 +67,7 @@ class o2_NoPriv_Write_API extends o2_API_Base {
 	 * of actions that trigger this.
 	 */
 	public static function comment_fail( $id ) {
-		$error_text = sprintf( __( 'Failed to post comment on post ID %s. %s', 'o2' ), $id, current_filter() );
-		self::die_failure( 'comment_failed', $error_text );
+		self::die_failure( 'comment_failed', __( 'Failed to post comment.', 'o2' ) );
 	}
 
 	/**
@@ -90,6 +89,12 @@ class o2_NoPriv_Write_API extends o2_API_Base {
 			self::die_failure( 'email_associated_with_account_error',
 				__( 'The email you specified is associated with a WordPress.com account.  Please login first or use a different email address.', 'o2' )
 			);
+		}
+
+		// Same reply for every post the caller can't read, so it doesn't reveal the post's state
+		$target = get_post( (int) $_POST['comment_post_ID'] );
+		if ( ! $target || post_password_required( $target ) || ( ! is_post_publicly_viewable( $target ) && ! current_user_can( 'read_post', $target->ID ) ) ) {
+			self::die_failure( 'comment_failed', __( 'Failed to post comment.', 'o2' ) );
 		}
 
 		// Let the core comment handler take it from here

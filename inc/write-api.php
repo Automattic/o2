@@ -297,7 +297,7 @@ class o2_Write_API extends o2_API_Base {
 	 * of actions that trigger this.
 	 */
 	public static function comment_fail( $id ) {
-		self::die_failure( 'comment_failed', sprintf( __( 'Failed to post comment on post ID %s. %s', 'o2' ), $id, current_filter() ) );
+		self::die_failure( 'comment_failed', __( 'Failed to post comment.', 'o2' ) );
 	}
 
 	// http://scribu.net/wordpress/prevent-blog-authors-from-editing-comments.html
@@ -377,6 +377,12 @@ class o2_Write_API extends o2_API_Base {
 		case 'create':
 			// Posting a new comment. We use the core-provided file to
 			// avoid re-implementing a bunch of logic
+
+			// Same reply for every post the caller can't read, so it doesn't reveal the post's state
+			$target = get_post( (int) $message->postID );
+			if ( ! $target || post_password_required( $target ) || ( ! is_post_publicly_viewable( $target ) && ! current_user_can( 'read_post', $target->ID ) ) ) {
+				self::die_failure( 'comment_failed', __( 'Failed to post comment.', 'o2' ) );
+			}
 
 			// Re-map some incoming data to match the expected _POST elements
 			$remap = array(
