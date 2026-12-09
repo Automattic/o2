@@ -15,6 +15,7 @@ class o2_Terms_In_Comments {
 		add_action( 'edit_comment',         array( &$this, 'update_comment' ) );
 		add_action( 'wp_insert_post',       array( &$this, 'update_post'    ), 10, 2 );
 		add_action( 'transition_comment_status', array( &$this, 'transition_comment_status' ), 10, 3 );
+		add_action( 'delete_comment', array( &$this, 'delete_comment' ), 20, 2 );
 	}
 
 	/**
@@ -42,14 +43,20 @@ class o2_Terms_In_Comments {
 	}
 
 	function transition_comment_status( $new_status, $old_status, $comment ) {
-		if ( ! $this->should_process_terms() ) {
-			return;
-		}
-
+		// Taking tags back ignores o2_should_process_terms, so turning it off can't leave a rejected comment's tags behind.
 		if ( 'approved' === $new_status ) {
-			$this->update_terms( $comment->comment_post_ID, $comment->comment_ID );
+			if ( $this->should_process_terms() ) {
+				$this->update_terms( $comment->comment_post_ID, $comment->comment_ID );
+			}
 		} elseif ( 'approved' === $old_status ) {
 			$this->drop_comment_terms( $comment->comment_post_ID, $comment->comment_ID );
+		}
+	}
+
+	// Core deletes comment meta before the 'delete' transition; run after o2's placeholder for a deleted parent re-merges tags.
+	function delete_comment( $comment_id, $comment ) {
+		if ( '1' === (string) $comment->comment_approved ) {
+			$this->drop_comment_terms( $comment->comment_post_ID, $comment_id );
 		}
 	}
 
@@ -130,14 +137,20 @@ class o2_Terms_In_Comments {
 			return;
 		}
 
-		$dropped  = array_diff( $added, array_map( 'sanitize_title', (array) $this->content_terms( $post ) ) );
+		$dropped = array_diff( $added, array_map( 'sanitize_title', (array) $this->content_terms( $post ) ) );
+		if ( empty( $dropped ) ) {
+			return;
+		}
+
 		$approved = get_comments(
 			array(
-				'post_id' => $post_id,
-				'status'  => 'approve',
-				'fields'  => 'ids',
+				'post_id'         => $post_id,
+				'status'          => 'approve',
+				'fields'          => 'ids',
+				'comment__not_in' => array( $comment_id ),
 			)
 		);
+		update_meta_cache( 'comment', $approved );
 		foreach ( $approved as $other_id ) {
 			// Another approved comment with the tag takes it over, so it can take it back later.
 			$taken_over = array_intersect( $dropped, array_map( 'sanitize_title', (array) get_comment_meta( $other_id, $this->meta_key ) ) );
@@ -145,9 +158,9 @@ class o2_Terms_In_Comments {
 				add_comment_meta( $other_id, $this->added_meta_key(), $slug );
 			}
 			$dropped = array_diff( $dropped, $taken_over );
-		}
-		if ( empty( $dropped ) ) {
-			return;
+			if ( empty( $dropped ) ) {
+				return;
+			}
 		}
 
 		$terms = array_filter(
