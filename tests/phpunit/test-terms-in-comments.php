@@ -267,11 +267,15 @@ class TermsInCommentsTest extends WP_UnitTestCase {
 			}
 
 			function update_post_terms( $post_id, $post ) {
-				return array_merge( $this->content_terms( $post ), wp_get_post_tags( $post_id, array( 'fields' => 'slugs' ) ) );
+				return $this->tags()->update_post_terms( $post_id, $post );
 			}
 
 			function content_terms( $post ) {
-				return o2_Tags::find_tags( $post->post_content );
+				return $this->tags()->content_terms( $post );
+			}
+
+			private function tags() {
+				return ( new ReflectionClass( 'o2_Tags' ) )->newInstanceWithoutConstructor();
 			}
 		};
 
