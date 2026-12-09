@@ -101,8 +101,8 @@ class o2_Terms_In_Comments {
 
 		if ( $unapproved_comment_id ) {
 			// Drop the terms only this comment contributed: not in the post's own content or another approved comment.
-			$kept      = array_map( 'sanitize_title', array_merge( get_post_meta( $post_id, $this->meta_key ), $comment_meta ) );
-			$dropped   = array_diff( array_map( 'sanitize_title', get_comment_meta( $unapproved_comment_id, $this->meta_key ) ), $kept );
+			$kept      = array_map( 'sanitize_title', array_merge( (array) get_post_meta( $post_id, $this->meta_key ), (array) $comment_meta ) );
+			$dropped   = array_diff( array_map( 'sanitize_title', (array) get_comment_meta( $unapproved_comment_id, $this->meta_key ) ), $kept );
 			$post_meta = array_filter(
 				(array) $post_meta,
 				function ( $name ) use ( $dropped ) {
