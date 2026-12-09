@@ -14,6 +14,7 @@ class o2_Terms_In_Comments {
 		add_action( 'wp_insert_comment',    array( &$this, 'update_comment' ) );
 		add_action( 'edit_comment',         array( &$this, 'update_comment' ) );
 		add_action( 'wp_insert_post',       array( &$this, 'update_post'    ), 10, 2 );
+		add_action( 'transition_comment_status', array( &$this, 'transition_comment_status' ), 10, 3 );
 	}
 
 	/**
@@ -38,6 +39,18 @@ class o2_Terms_In_Comments {
 		}
 
 		$this->update_terms( $comment->comment_post_ID );
+	}
+
+	function transition_comment_status( $new_status, $old_status, $comment ) {
+		if ( ! $this->should_process_terms() ) {
+			return;
+		}
+
+		if ( 'approved' === $new_status ) {
+			$this->update_terms( $comment->comment_post_ID );
+		} elseif ( 'approved' === $old_status ) {
+			$this->update_terms( $comment->comment_post_ID, $comment->comment_ID );
+		}
 	}
 
 	/**
@@ -75,7 +88,7 @@ class o2_Terms_In_Comments {
 	 */
 	function update_post_terms( $post_id, $post ) {}
 
-	function update_terms( $post_id ) {
+	function update_terms( $post_id, $unapproved_comment_id = 0 ) {
 		// if this is an xpost, don't bother updating post terms
 		// (because doing so will strip tags we want to keep)
 		$xpost = get_post_meta( $post_id, '_xpost_original_permalink', true );
@@ -85,6 +98,19 @@ class o2_Terms_In_Comments {
 
 		$comment_meta = $this->get_comment_meta( array( 'post_id' => $post_id ) );
 		$post_meta    = wp_get_post_terms( $post_id, $this->taxonomy, array( 'fields' => 'names' ) );
+
+		if ( $unapproved_comment_id ) {
+			// Drop the terms only this comment contributed: not in the post's own content or another approved comment.
+			$kept      = array_map( 'sanitize_title', array_merge( get_post_meta( $post_id, $this->meta_key ), $comment_meta ) );
+			$dropped   = array_diff( array_map( 'sanitize_title', get_comment_meta( $unapproved_comment_id, $this->meta_key ) ), $kept );
+			$post_meta = array_filter(
+				(array) $post_meta,
+				function ( $name ) use ( $dropped ) {
+					return ! in_array( sanitize_title( $name ), $dropped, true );
+				}
+			);
+		}
+
 		$terms        = array_unique( array_merge( (array) $post_meta, (array) $comment_meta ) );
 
 		wp_set_object_terms( $post_id, $terms, $this->taxonomy );
@@ -121,7 +147,7 @@ class o2_Terms_In_Comments {
 
 		// Generate basic query clauses
 		$join       = " AS a JOIN $wpdb->comments AS b ON a.comment_ID = b.comment_id";
-		$where      = $wpdb->prepare( "a.meta_key = %s", $this->meta_key );
+		$where      = $wpdb->prepare( "a.meta_key = %s", $this->meta_key ) . " AND b.comment_approved = '1'";
 		$limit      = '';
 		$orderby    = $args['orderby'];
 		$order      = '';
