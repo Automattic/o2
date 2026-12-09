@@ -289,9 +289,9 @@ class o2_ToDos extends o2_API_Base {
 	 */
 	public static function is_valid_audit_log( $audit_log ) {
 		return is_array( $audit_log )
-			&& is_string( $audit_log['user_login'] ?? '' )
-			&& is_string( $audit_log['new_state'] ?? '' )
-			&& is_numeric( $audit_log['timestamp'] ?? 0 );
+			&& is_string( $audit_log['user_login'] ?? null )
+			&& is_string( $audit_log['new_state'] ?? null )
+			&& is_numeric( $audit_log['timestamp'] ?? null );
 	}
 
 	function filter_widget_filters( $filters ) {
