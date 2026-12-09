@@ -318,5 +318,12 @@ class TermsInCommentsTest extends WP_UnitTestCase {
 		$edited = $comment( 'First #oldcommenttag', 1 );
 		wp_update_comment( array( 'comment_ID' => $edited, 'comment_content' => 'Then #newcommenttag', 'comment_approved' => 0 ) );
 		$this->assertSame( array( 'boxtag', 'heldcommenttag', 'ownplantag' ), $tag_names(), 'Editing and unapproving together drops the old tag and adds no new one' );
+
+		$first  = $comment( 'One #sharedtag', 1 );
+		$second = $comment( 'Two #sharedtag', 1 );
+		wp_set_comment_status( $first, 'trash' );
+		$this->assertContains( 'sharedtag', $tag_names(), 'The other approved comment keeps the tag' );
+		wp_set_comment_status( $second, 'spam' );
+		$this->assertNotContains( 'sharedtag', $tag_names(), 'The tag goes with the last approved comment that had it' );
 	}
 }
