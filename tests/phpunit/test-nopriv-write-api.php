@@ -73,19 +73,33 @@ class NoPrivWriteAPITest extends WP_UnitTestCase {
 		$request_method            = $_SERVER['REQUEST_METHOD'] ?? null;
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$replies = array();
+		$replies   = array();
+		$died      = array();
+		$in_flight = null;
+		// wp-comments-post.php can end in a bare exit, which would otherwise pass silently.
+		register_shutdown_function(
+			function () use ( &$in_flight ) {
+				if ( null !== $in_flight ) {
+					fwrite( STDERR, "Comment on the $in_flight post reached a bare exit\n" );
+					exit( 1 );
+				}
+			}
+		);
 		foreach ( $posts as $state => $post_id ) {
+			$in_flight = $state;
 			$message = json_decode( '{"type":"comment","postID":' . $post_id . ',"parentID":0,"contentRaw":"Hello","author":{"name":"Jane","email":"jane@example.com","url":""}}' );
 			ob_start();
 			try {
 				o2_NoPriv_Write_API::create_comment( $message );
 			} catch ( WPDieException $e ) {
-				// Expected, die_failure() ends the request.
+				$died[] = $state;
 			}
 			$replies[ $state ] = ob_get_clean();
 		}
+		$in_flight = null;
 		$_SERVER['REQUEST_METHOD'] = $request_method;
 
+		$this->assertSame( array_keys( $posts ), $died );
 		$expected = '{"success":false,"data":{"error":"comment_failed","errorText":"Failed to post comment."}}';
 		foreach ( $replies as $state => $reply ) {
 			$this->assertSame( $expected, $reply, $state );
