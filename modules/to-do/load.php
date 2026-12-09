@@ -39,6 +39,7 @@ class o2_ToDos extends o2_API_Base {
 		add_filter( 'o2_filter_post_actions', array( $this, 'add_post_action' ), 15, 2 );
 		add_filter( 'o2_filter_post_action_html', array( $this, 'wrap_post_action_html' ), 15, 2 );
 		add_filter( 'o2_post_fragment', array( $this, 'get_post_fragment' ), 10, 2 );
+		add_filter( 'is_protected_meta', array( $this, 'protect_audit_log_meta' ), 10, 2 );
 		add_filter( 'o2_filter_widget_filters', array( $this, 'filter_widget_filters' ) );
 		add_filter( 'o2_page_title', array( $this, 'page_title' ) );
 		add_filter( 'o2_options', array( $this, 'show_front_side_post_box_with_results' ) );
@@ -265,12 +266,32 @@ class o2_ToDos extends o2_API_Base {
 		$audit_logs = get_post_meta( $post_id, self::audit_log_key );
 		$audit_log_fragments = array();
 		foreach ( $audit_logs as $audit_log ) {
+			if ( ! self::is_valid_audit_log( $audit_log ) ) {
+				continue;
+			}
 			$audit_log_fragments[] = self::get_audit_log_fragment( $audit_log );;
 		}
 		$post_meta['resolvedPostsAuditLogs'] = $audit_log_fragments;
 		$fragment['postMeta'] = $post_meta;
 
 		return $fragment;
+	}
+
+	public function protect_audit_log_meta( $protected, $meta_key ) {
+		return self::audit_log_key === $meta_key ? true : $protected;
+	}
+
+	/**
+	 * Whether a stored audit log value has the shape add_audit_log() writes
+	 *
+	 * @param mixed $audit_log A value stored under the audit log key
+	 * @return bool
+	 */
+	public static function is_valid_audit_log( $audit_log ) {
+		return is_array( $audit_log )
+			&& is_string( $audit_log['user_login'] ?? null )
+			&& is_string( $audit_log['new_state'] ?? null )
+			&& is_numeric( $audit_log['timestamp'] ?? null );
 	}
 
 	function filter_widget_filters( $filters ) {

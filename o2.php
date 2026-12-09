@@ -126,6 +126,9 @@ class o2 {
 		// Query var for login popup
 		add_action( 'init', array( $this, 'add_query_vars' ) );
 
+		// Only o2 writes client-modified, so keep it out of the Custom Fields panel and meta APIs
+		add_filter( 'is_protected_meta', array( $this, 'protect_client_modified_meta' ), 10, 2 );
+
 		// Handle Infinite Scroll requests
 		add_action( 'infinite_scroll_render', array( $this, 'infinite_scroll_render' ) );
 
@@ -775,6 +778,10 @@ class o2 {
 	public function add_query_vars() {
 		global $wp;
 		$wp->add_query_var( 'o2_login_complete' );
+	}
+
+	public function protect_client_modified_meta( $protected, $meta_key ) {
+		return 'client-modified' === $meta_key ? true : $protected;
 	}
 
 	public function wp_head() {
