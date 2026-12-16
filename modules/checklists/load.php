@@ -81,7 +81,7 @@ class o2_List_Creator {
 		return $this->parse_lists( $content );
 	}
 
-	function current_user_can_edit_checklist( $object_type, $object_ID ) {
+	public function current_user_can_edit_checklist( $object_type, $object_id ) {
 		// no logged out edits, evar
 		$current_user_id = get_current_user_id();
 		if ( 0 == $current_user_id ) {
@@ -89,16 +89,14 @@ class o2_List_Creator {
 		}
 
 		// try default post and comment capabilities
-		if ( ( 'post' == $object_type ) && ( current_user_can( 'edit_post', $object_ID ) ) ) {
+		if ( ( 'post' == $object_type ) && ( current_user_can( 'edit_post', $object_id ) ) ) {
 			return true;
-		} else if ( ( 'comment' == $object_type ) && ( current_user_can( 'edit_comment', $object_ID ) ) ) {
-			return true;
-		}
-
-		// o2 also allows authors to do checklist things
-		$user_data = get_userdata( $current_user_id );
-		if ( in_array( 'author', $user_data->roles ) ) {
-			return true;
+		} else if ( 'comment' == $object_type ) {
+			// Apply o2's comment rule: authors always edit their own comments
+			add_filter( 'map_meta_cap', array( 'o2_Write_API', 'restrict_comment_editing' ), 10, 4 );
+			$user_can_edit_comment = current_user_can( 'edit_comment', $object_id );
+			remove_filter( 'map_meta_cap', array( 'o2_Write_API', 'restrict_comment_editing' ), 10 );
+			return $user_can_edit_comment;
 		}
 
 		return false;
@@ -207,7 +205,8 @@ class o2_List_Creator {
 	}
 
 	function preserve_text_callback( $matches ) {
-		$hash = md5( $matches[0] );
+		// Keyed, so a placeholder typed into the content can never match a preserved block.
+		$hash = hash_hmac( 'md5', $matches[0], 'o2_checklist' . wp_salt() );
 		$this->preserved_text[$hash] = $matches[0];
 		return "[preserved_text $hash /]";
 	}
@@ -255,7 +254,7 @@ class o2_List_Creator {
 			$item = "<li class='o2-task-item o2-task-sortable {$completed_class}'"
 				. " data-item-hash='" . esc_attr( $line_hash ) . "'"
 				. " data-hash-instance='" . esc_attr( $instance ) . "'"
-				. " data-item-text='" . esc_attr( $item_text ) . "'"
+				. " data-item-text='" . esc_attr( $this->restore_text( $item_text ) ) . "'"
 				. " >";
 
 			$checked = checked( $completed, true, false );
@@ -330,7 +329,8 @@ class o2_List_Creator {
 
 	function restore_text_callback( $matches ) {
 		if ( isset( $this->preserved_text[$matches[1]] ) ) {
-			return $this->preserved_text[$matches[1]];
+			// A block preserved by an earlier pass can sit inside this one.
+			return $this->restore_text( $this->preserved_text[ $matches[1] ] );
 		}
 
 		return $matches[0];
@@ -388,14 +388,14 @@ class o2_List_Creator {
 					// nothing to do, just don't append the content_line
 					do_action( 'o2_checklists_command', $command, $object_type, $object_ID, $content_line );
 				} else if ( 'update' == $command ) {
-					$arg1 = wp_kses( $arg1, $this->allowed_tags_in_tasks );
-					$content_line = preg_replace( $this->task_item_regex, '${1}${2}${3}' . $arg1, $content_line );
+					$arg1 = wp_kses( wp_unslash( $arg1 ), $this->allowed_tags_in_tasks );
+					$content_line = preg_replace( $this->task_item_regex, '${1}${2}${3}' . addcslashes( $arg1, '\\$' ), $content_line );
 					$updated_content_array[] = $content_line;
 					do_action( 'o2_checklists_command', $command, $object_type, $object_ID, $content_line );
 				} else if ( 'add' == $command ) {
 					$updated_content_array[] = $content_line;
-					$arg1 = wp_kses( $arg1, $this->allowed_tags_in_tasks );
-					$added_content_line = preg_replace( $this->task_item_regex, '${1}o${3}' . $arg1, $content_line );
+					$arg1 = wp_kses( wp_unslash( $arg1 ), $this->allowed_tags_in_tasks );
+					$added_content_line = preg_replace( $this->task_item_regex, '${1}o${3}' . addcslashes( $arg1, '\\$' ), $content_line );
 					$updated_content_array[] = $added_content_line;
 					do_action( 'o2_checklists_command', $command, $object_type, $object_ID, $added_content_line );
 				} else if ( 'check' == $command ) {
@@ -519,12 +519,12 @@ class o2_List_Creator {
 		$updated_object = false;
 
 		if ( 'post' == $object_type ) {
-			o2_Fragment::bump_post( $object_ID, $updated_content );
+			o2_Fragment::bump_post( $object_ID, wp_slash( $updated_content ) );
 			$updated_object = get_post( $object_ID );
 		} else {
 			$comment_data = array(
 				'comment_ID'      => $object_ID,
-				'comment_content' => $updated_content
+				'comment_content' => wp_slash( $updated_content ),
 			);
 
 			// purposefully throw away the comment global otherwise get_comment will return

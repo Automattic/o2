@@ -155,7 +155,7 @@ o2Editor = {
 	getEditor: function( elem ) {
 		// Prime details from the <textarea> we're replacing
 		var $holder = $( elem ),
-				prompt  = $holder.attr( 'placeholder' ) || '',
+				prompt  = $( '<textarea>' ).prop( 'innerHTML', $holder.attr( 'placeholder' ) || '' ).val(), // Stored prompts may be entity-encoded.
 				title   = $holder.attr( 'title' ), // Leave attribute off <textarea> completely to remove title controls
 				content = $holder.val(),
 				editor;
@@ -188,10 +188,13 @@ o2Editor = {
 						<input type="text" class="o2-title o2-editor-title" value="' + title + '" placeholder="' + o2.strings.enterTitleHere + '" /> \
 					</div>';
 					}
-				editor += '<textarea class="o2-editor-text" placeholder="' + prompt + '">' + content + '</textarea> \
+				editor += '<textarea class="o2-editor-text"></textarea> \
 				<div class="o2-editor-preview"></div> \
 			</div> \
 		</div>';
+
+		editor = $( editor );
+		editor.find( '.o2-editor-text' ).attr( 'placeholder', prompt ).val( content ).prop( 'o2Editor', true );
 
 		return editor;
 	},
@@ -511,6 +514,11 @@ o2Editor = {
 		var $editor  = $this.closest( '.o2-editor' ).find( '.o2-editor-text' ).last();
 		var $preview = $this.closest( '.o2-editor' ).find( '.o2-editor-preview' );
 		var $edit = $this.closest( '.o2-editor' ).find( '.o2-editor-edit-button' );
+
+		// Markup in post content can copy the editor's classes, so preview only an editor o2 built.
+		if ( ! $editor.prop( 'o2Editor' ) ) {
+			return;
+		}
 
 		var type = 'post';
 		if ( $this.closest( '.o2-comment' ).length ) {

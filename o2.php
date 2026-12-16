@@ -32,6 +32,22 @@ define( 'O2__FILE__', __FILE__ );
 define( 'O2__DIR__', dirname( O2__FILE__ ) );
 
 class o2 {
+	const O2_QUERY_VARS = array(
+		'author', 'author_name',                                           // Author
+		'cat', 'category_name', 'tag', 'tag_id', 'tax_query',              // Taxonomy
+		'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'm', 'w',   // Time
+		'p', 'name', 'page_id', 'pagename', 'page', 'paged',               // Post
+		's',                                                               // Search
+	);
+
+	public $xposts;
+	public $tags;
+	public $keyboard;
+	public $templates;
+	public $search;
+	public $post_list_creator;
+	public $comment_list_creator;
+
 	private $editor;
 	/**
 	 * Initializes the plugin by setting localization, filters, and administration functions.
@@ -109,6 +125,9 @@ class o2 {
 
 		// Query var for login popup
 		add_action( 'init', array( $this, 'add_query_vars' ) );
+
+		// Only o2 writes client-modified, so keep it out of the Custom Fields panel and meta APIs
+		add_filter( 'is_protected_meta', array( $this, 'protect_client_modified_meta' ), 10, 2 );
 
 		// Handle Infinite Scroll requests
 		add_action( 'infinite_scroll_render', array( $this, 'infinite_scroll_render' ) );
@@ -299,13 +318,7 @@ class o2 {
 		global $wp_query;
 		$query_vars = $wp_query->query_vars;
 		$sanitized_query_vars = array();
-		$allowed_query_vars = apply_filters( 'o2_query_vars', array(
-			'author', 'author_name',                                           // Author
-			'cat', 'category_name', 'tag', 'tag_id', 'tax_query',              // Taxonomy
-			'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'm', 'w',   // Time
-			'p', 'name', 'page_id', 'pagename', 'page', 'paged',               // Post
-			's',                                                               // Search
-		) );
+		$allowed_query_vars = apply_filters( 'o2_query_vars', o2::O2_QUERY_VARS );
 		foreach ( $query_vars as $query_var => $value ) {
 			if ( in_array( $query_var, $allowed_query_vars ) && ! empty( $value ) )
 				$sanitized_query_vars[ $query_var ] = $value;
@@ -497,7 +510,7 @@ class o2 {
 			the_post();
 
 			$fragment = o2_Fragment::get_fragment( $post );
-			?><script class='o2-data' type='application/json' style='display:none;'><?php echo json_encode( $fragment ); ?></script><?php
+			echo "<script class='o2-data' type='application/json' style='display:none;'>" . json_encode( $fragment, JSON_HEX_TAG ) . '</script>';
 		}
 	}
 
@@ -709,7 +722,7 @@ class o2 {
 			$page_title = get_bloginfo( 'name', 'display' );
 		else if ( is_page() )
 			$page_title = the_title( '', '', false );
-		elseif ( is_author() ) {
+		elseif ( is_author() && $obj instanceof WP_User ) {
 			$page_title = sprintf( __( 'Posts by %s', 'o2' ), $obj->display_name );
 			$current_user = wp_get_current_user();
 			if ( $current_user instanceof WP_User ) {
@@ -767,6 +780,10 @@ class o2 {
 		$wp->add_query_var( 'o2_login_complete' );
 	}
 
+	public function protect_client_modified_meta( $protected, $meta_key ) {
+		return 'client-modified' === $meta_key ? true : $protected;
+	}
+
 	public function wp_head() {
 		// Suppress output; will show things once we're fully loaded
 		?>
@@ -788,7 +805,7 @@ class o2 {
 		global $o2_userdata;
 		if ( is_array( $o2_userdata ) && count( $o2_userdata ) > 0 ) {
 			echo "<script class='o2-user-data' type='application/json' style='display:none'>";
-			echo json_encode( $o2_userdata );
+			echo json_encode( $o2_userdata, JSON_HEX_TAG );
 			echo "</script>\n";
 		}
 
@@ -908,7 +925,7 @@ class o2 {
 
 			// Append the encoded conversation to the content in a hidden script block
 			$content .= "<script class='o2-data' id='o2-data-{$post->ID}' data-post-id='{$post->ID}' type='application/json' style='display:none'>";
-			$content .= json_encode( $conversation );
+			$content .= json_encode( $conversation, JSON_HEX_TAG );
 			$content .= "</script>\n";
 		}
 

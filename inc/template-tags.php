@@ -100,7 +100,7 @@ if ( !function_exists( 'o2_post_action_states_in_footer' ) ) {
 		global $o2_post_action_states;
 		if ( is_array( $o2_post_action_states ) ) {
 			echo "<script class='o2-post-action-states-dict' type='application/json' style='display:none'>";
-			echo json_encode( $o2_post_action_states );
+			echo json_encode( $o2_post_action_states, JSON_HEX_TAG );
 			echo "</script>\n";
 		}
 	}

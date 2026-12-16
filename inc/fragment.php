@@ -36,6 +36,20 @@ class o2_Fragment {
 	 */
 	public static function get_fragment_from_post( $my_post, $args = array() ) {
 
+		// Trashed posts reach this unauthenticated poll; anyone who cannot edit one
+		// gets its ID and nothing else. Must stay the first statement in this function:
+		// the filter swaps below are restored further down. unixtime is required by the
+		// poll's o2_date_sort comparator, and is deliberately 0 rather than the real value.
+		if ( 'trash' === get_post_status( $my_post->ID ) && ! current_user_can( 'edit_post', $my_post->ID ) ) {
+			return array(
+				'type'      => 'post',
+				'id'        => $my_post->ID,
+				'postID'    => $my_post->ID,
+				'isTrashed' => true,
+				'unixtime'  => 0,
+			);
+		}
+
 		remove_filter( 'the_content', array( 'o2', 'add_json_data' ), 999999 ); // Avoid infinite loops
 		remove_filter( 'the_excerpt', array( 'o2', 'add_json_data' ), 999999 ); // Avoid infinite loops
 
@@ -282,6 +296,21 @@ class o2_Fragment {
 	}
 
 	public static function get_fragment_from_comment( $my_comment ) {
+		// Return only the fields the client needs to remove a trashed comment from the UI.
+		if ( 'trash' === $my_comment->comment_approved && ! current_user_can( 'edit_comment', $my_comment->comment_ID ) ) {
+			return array(
+				'type'            => 'comment',
+				'id'              => $my_comment->comment_ID,
+				'postID'          => $my_comment->comment_post_ID,
+				'parentID'        => $my_comment->comment_parent,
+				'contentFiltered' => '',
+				'unixtime'        => 0,
+				'approved'        => false,
+				'isTrashed'       => true,
+				'hasChildren'     => (bool) get_comment_meta( $my_comment->comment_ID, 'o2_comment_has_children', true ),
+			);
+		}
+
 		add_filter( 'home_url', array( 'o2_Fragment', 'home_url' ), 10, 4 );
 
 		// Update the global comment variable for methods like get_comment_ID used by comment_like_current_user_likes
@@ -681,15 +710,17 @@ class o2_Fragment {
 	  * Useful for sticky state change, resolved state change, etc.
 	  */
 	public static function bump_post( $post_id, $post_content = '' ) {
-		// We need to pass post_content ourselves to wp_update_post
-		// to avoid it re-encoding already encoded content (e.g. &lt; -> &amp;lt;)
-		// when "bumping" a post
 		if ( empty( $post_content ) ) {
 			$post = get_post( $post_id );
 			$post_content = $post->post_content;
 		}
-		$post_content = htmlspecialchars_decode( $post_content, ENT_QUOTES );
 		$post_content = apply_filters( 'o2_bump_post_content', $post_content, $post_id );
+
+		// Stored [code] contents are already encoded, so stop SyntaxHighlighter encoding them again.
+		$syntax_highlighter = $GLOBALS['SyntaxHighlighter'] ?? null;
+		if ( is_a( $syntax_highlighter, 'SyntaxHighlighter' ) ) {
+			$syntax_highlighter->content_save_pre_ran = true;
+		}
 
 		// We don't want to create a revision, so remove the wp_save_post_revision post_updated action
 		// before updating the post
