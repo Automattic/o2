@@ -28,6 +28,7 @@ class o2_Xposts extends o2_Terms_In_Comments {
 		add_action( 'wp_insert_comment',         array( $this, 'process_xcomment'            ), 12, 2 );
 		add_action( 'transition_comment_status', array( $this, 'process_xcomment_transition' ), 12, 3 );
 		add_filter( 'o2_found_xposts',           array( $this, 'filter_xposts'               ), 5 );
+		add_filter( 'is_protected_meta',         array( $this, 'protect_xpost_origin_meta'   ), 10, 2 );
 
 		// Don't let xposts mess up single-page navigation
 		add_filter( 'get_previous_post_where',   array( $this, 'get_adjacent_post_where'     ) );
@@ -40,6 +41,17 @@ class o2_Xposts extends o2_Terms_In_Comments {
 		add_filter( 'o2_resolved_posts_maybe_mark_new_as_unresolved', array( $this, 'o2rpx_dont_mark_xposts' ), 10, 2 );
 
 		parent::__construct( 'xposts' );
+	}
+
+	/**
+	 * Keeps xpost_origin out of the custom fields box, XML-RPC and the REST API, since x-comments trust it.
+	 *
+	 * @param bool   $protected Whether the key is protected.
+	 * @param string $meta_key  Meta key.
+	 * @return bool
+	 */
+	public function protect_xpost_origin_meta( $protected, $meta_key ) {
+		return 'xpost_origin' === $meta_key ? true : $protected;
 	}
 
 	/**
@@ -394,6 +406,10 @@ class o2_Xposts extends o2_Terms_In_Comments {
 	 * @return void
 	 */
 	function process_xcomment( $comment_id, $comment ) {
+		if ( '1' !== (string) $comment->comment_approved ) {
+			return;
+		}
+
 		$subdomains = $this->find_xposts( $comment->comment_content );
 		if ( !$subdomains )
 			return;
@@ -479,7 +495,7 @@ class o2_Xposts extends o2_Terms_In_Comments {
 		}
 
 		$post_title = wp_kses( $post->post_title, array() ); // Used as anchor text for display back to original post
-		$post_long_content = trim( wp_html_excerpt( $post->post_content, 800 ) ) . '&hellip;'; // Add short preview to the original post's full content
+		$post_long_content = '' === (string) $post->post_password ? trim( wp_html_excerpt( $post->post_content, 800 ) ) . '&hellip;' : ''; // Add short preview to the original post's full content, never for a password-protected post
 
 		// Avoid triggering display re-filters for mentions and xposts
 		$post_title = str_replace( array( '#', '@', '+' ), array( '&#35;', '&#64;', '&#43;' ), $post_title );
@@ -507,13 +523,25 @@ class o2_Xposts extends o2_Terms_In_Comments {
 
 		switch_to_blog( $_blog_id );
 
+		// Check the content's author, not whoever published or approved it.
+		if ( ! $author || ! user_can( $author, 'edit_posts' ) ) {
+			restore_current_blog();
+			return;
+		}
+
 		if ( $post_parent_id ) {
 			// Create comment on original xpost
 			$args = array(
 				'comment_post_ID' => $post_parent_id,
-				'user_id' => get_current_user_id(),
+				'user_id' => $author,
 				'comment_content' => $post_content,
 			);
+
+			// Only comment on the cross-post of this same source post, and only while it takes comments.
+			if ( get_post_meta( $post_parent_id, 'xpost_origin', true ) !== $origin_blog_id . ':' . $origin_post_id || ! comments_open( $post_parent_id ) ) {
+				restore_current_blog();
+				return;
+			}
 
 			$new_id = wp_insert_comment( $args );
 
@@ -526,10 +554,6 @@ class o2_Xposts extends o2_Terms_In_Comments {
 			// Log the original comment permalink for filtering permalinks later
 			update_comment_meta( $new_id, 'xcomment_original_permalink', $x_permalink );
 		} else {
-			// Create new xpost
-			if ( ! current_user_can( 'edit_posts' ) )
-				return;
-
 			$args = array(
 				'post_name'    => 'xpost-' . $post->post_name,
 				'post_content' => $post_content,

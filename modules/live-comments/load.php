@@ -40,7 +40,7 @@ class o2_Live_Comments_Widget extends WP_Widget {
 					<# if ( 'comment' === data.type ) { #>
 						data-postid="{{ data.postID }}"
 					<# } #>
-					>{{{ data.title }}}</a>
+					>{{ data.title }}</a>
 					<br/>
 					<span class="entry-date o2-timestamp" data-unixtime="{{ data.unixtime }}" data-domref="{{ data.domRef }}"
 						<# if ( 'comment' === data.type ) { #>
@@ -191,8 +191,9 @@ function o2_live_comments_widget_footer_bootstrap() {
 	// Bootstrap comments, as needed based on widget settings
 	if ( 0 < $comment_count ) {
 		$comments = get_comments( array(
-			'status' => 'approve',
-			'number' => $comment_count
+			'status'      => 'approve',
+			'post_status' => 'publish',
+			'number'      => $comment_count,
 			)
 		);
 
@@ -201,6 +202,10 @@ function o2_live_comments_widget_footer_bootstrap() {
 		foreach( (array) $comments as $comment ) {
 			$comment_ID = $comment->comment_ID;
 			$comment_post_ID = $comment->comment_post_ID;
+
+			if ( ! is_post_publicly_viewable( $comment->comment_post_ID ) || post_password_required( $comment->comment_post_ID ) ) {
+				continue;
+			}
 
 			$title = html_entity_decode( get_the_title( $comment->comment_post_ID ) );
 
@@ -246,7 +251,7 @@ function o2_live_comments_widget_footer_bootstrap() {
 	}
 
 	echo "<script class='o2-live-widget-bootstrap-data' type='application/json' style='display:none'>";
-	echo json_encode( $live_bootstrap );
+	echo json_encode( $live_bootstrap, JSON_HEX_TAG );
 	echo "</script>\n";
 
 	// split this and the widgets init out into a separate class.  maybe rename the containing directory to simply live-comments

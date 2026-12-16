@@ -1,11 +1,14 @@
 /* global module */
 module.exports = function(grunt) {
+	var childProcess = require('child_process');
 	var cfg = {
 			pkg: grunt.file.readJSON('package.json'),
 			phplint: {
 				files: [
 					'*.php',
-					'**/*.php'
+					'**/*.php',
+					'!node_modules/**',
+					'!vendor/**'
 				]
 			},
 			jshint: {
@@ -75,19 +78,51 @@ module.exports = function(grunt) {
 			},
 			phpunit: {
 				'default': {
-					cmd: 'phpunit',
+					cmd: 'vendor/bin/phpunit',
 					args: ['-c', 'phpunit.xml.dist']
 				}
+			},
+			'contrib-qunit': {
+				all: [ 'tests/qunit/index.html' ]
 			}
 		};
 
 	grunt.initConfig( cfg );
 
-	grunt.loadNpmTasks('grunt-phplint');
 	grunt.loadNpmTasks('grunt-contrib-jshint');
+	grunt.loadNpmTasks('grunt-contrib-qunit');
+	grunt.renameTask( 'qunit', 'contrib-qunit' );
 	grunt.loadNpmTasks('grunt-sass');
 	grunt.loadNpmTasks('grunt-wp-i18n');
 	grunt.loadNpmTasks('grunt-rtlcss');
+
+	grunt.registerTask( 'phplint', 'Runs PHP syntax checks.', function() {
+		var failures = [];
+		var files = grunt.file.expand( { filter: 'isFile' }, cfg.phplint.files );
+
+		files.forEach( function( file ) {
+			var result = childProcess.spawnSync( 'php', [ '-l', file ], {
+				encoding: 'utf8'
+			} );
+
+			if ( result.error ) {
+				grunt.log.error( result.error.message );
+				failures.push( file );
+				return;
+			}
+
+			if ( result.status !== 0 ) {
+				grunt.log.error( result.stdout || result.stderr );
+				failures.push( file );
+			}
+		} );
+
+		if ( failures.length ) {
+			grunt.fail.warn( 'PHP syntax check failed for ' + failures.length + ' file(s).' );
+		}
+
+		grunt.log.ok( 'No syntax errors detected in ' + files.length + ' PHP files.' );
+	} );
 
 	grunt.registerTask('default', [
 		'phplint',
@@ -104,6 +139,27 @@ module.exports = function(grunt) {
 		}, this.async());
 	});
 
-	grunt.registerTask( 'travis:lint', 'Runs code linting Travis CI tasks', [ 'phplint', 'jshint' ] );
-	grunt.registerTask( 'travis:phpunit', 'Runs PHPUnit Travis CI tasks.', 'phpunit' );
+	grunt.registerTask( 'qunit-deps', 'Fetches the WordPress core scripts the QUnit page loads.', function() {
+		if ( grunt.file.exists( 'tests/qunit/vendor/.wp-version' ) ) {
+			return;
+		}
+
+		var done = this.async();
+
+		grunt.log.writeln( 'tests/qunit/vendor is empty, fetching WordPress core scripts.' );
+
+		grunt.util.spawn( {
+			cmd: 'bin/install-qunit-deps.sh',
+			opts: { stdio: 'inherit' }
+		}, function( error ) {
+			if ( error ) {
+				grunt.log.error( 'Could not fetch them. Run bin/install-qunit-deps.sh by hand to see why.' );
+			}
+			done( ! error );
+		} );
+	} );
+
+	grunt.registerTask( 'qunit', 'Runs the QUnit suite.', [ 'qunit-deps', 'contrib-qunit' ] );
+
+	grunt.registerTask( 'lint', 'Runs PHP and JavaScript lint checks.', [ 'phplint', 'jshint' ] );
 };

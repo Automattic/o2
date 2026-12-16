@@ -85,7 +85,7 @@ class o2_Notifications extends o2_API_Base {
 		<div id="o2-flash"></div>
 
 		<script class='o2-notifications-data' type='application/json' style='display:none;'>
-		<?php echo json_encode( $data ); ?>
+			<?php echo json_encode( $data, JSON_HEX_TAG ); ?>
 
 		</script>
 

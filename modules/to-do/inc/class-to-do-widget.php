@@ -288,12 +288,12 @@ class o2_ToDos_Widget extends WP_Widget {
 		?>
 
 		<script class='o2-resolved-posts-data' type='application/json' style='display:none;'>
-		<?php echo json_encode( $data ); ?>
+		<?php echo json_encode( $data, JSON_HEX_TAG ); ?>
 
 		</script>
 
 		<script class='o2-resolved-posts-found' type='application/json' style='display:none;'>
-		<?php echo json_encode( $found ); ?>
+		<?php echo json_encode( $found, JSON_HEX_TAG ); ?>
 
 		</script>
 
@@ -413,7 +413,7 @@ class o2_ToDos_Widget extends WP_Widget {
 			'postID'       => $post->ID,
 			'avatar'       => get_avatar( $post->post_author, 32 ),
 			'title'        => apply_filters( 'the_title', $post_title, $post->ID ),
-			'excerpt'      => esc_attr( apply_filters( 'get_the_excerpt', strip_tags( $post->post_content ) ) ),
+			'excerpt'      => post_password_required( $post ) ? '' : esc_attr( apply_filters( 'get_the_excerpt', strip_tags( $post->post_content ) ) ),
 			'commentCount' => $comment_count->approved,
 			'state'        => $state,
 			'timestamp'    => strtotime( $post->post_date_gmt ),

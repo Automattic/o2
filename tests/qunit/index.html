@@ -4,22 +4,52 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width">
 		<title>o2 QUnit Test Suite</title>
-		<link rel="stylesheet" href="https://code.jquery.com/qunit/qunit-2.0.1.css">
+		<link rel="stylesheet" href="https://code.jquery.com/qunit/qunit-2.26.0.css">
 
-		<!-- General Dependencies -->
-		<script src="../../../../../wp-includes/js/jquery/jquery.js"></script>
-
-		<!-- 
-		These other ones aren't needed yet, but may be down the line
-		<script src="../../../../../wp-includes/js/jquery/ui/core.js"></script>
-		<script src="../../../../../wp-includes/js/underscore.min.js"></script>
-		<script src="../../../../../wp-includes/js/backbone.min.js"></script>
-		<script src="../../../../../wp-includes/js/wp-backbone.js"></script>
-		<script src="../../../../../wp-includes/js/wp-util.js"></script>
-		-->
+		<!-- General Dependencies. Run bin/install-qunit-deps.sh to populate vendor/. -->
+		<script src="vendor/jquery.js"></script>
+		<script src="vendor/underscore.min.js"></script>
+		<script src="vendor/backbone.min.js"></script>
+		<script src="vendor/wp-backbone.js"></script>
 
 		<!-- Plugin Dependencies -->
+		<script>
+			window.o2 = {
+				strings: {
+					bold: 'Bold',
+					italics: 'Italics',
+					link: 'Link',
+					image: 'Image',
+					blockquote: 'Blockquote',
+					code: 'Code',
+					addPostTitle: 'Add title',
+					enterTitleHere: 'Enter title here'
+				},
+				options: {
+					appContainer: '#qunit-fixture'
+				},
+				// Handlers that reach the notification path keep firing on a timer
+				// after a test ends, so this has to outlive any per-test stub.
+				Notifications: {
+					add: function() {},
+					notifications: { findFirstAndDestroy: function() {} }
+				},
+				// The views read these when Backbone extends them.
+				Models: {},
+				Collections: {}
+			};
+		</script>
+		<script src="../../js/models/user.js"></script>
+		<script src="../../js/collections/users.js"></script>
+		<script src="../../js/editor/editor.js"></script>
 		<script src="../../modules/time-shortcode/js/time-shortcode.js"></script>
+		<script src="../../js/views/post.js"></script>
+		<script src="../../js/views/comment.js"></script>
+		<script src="../../js/utils/cocktail.js"></script>
+		<script src="../../modules/sticky-posts/js/views/extend-post.js"></script>
+		<script src="../../modules/to-do/js/views/extend-post.js"></script>
+		<script src="../../modules/follow/js/views/post.js"></script>
+		<script src="../../js/utils/raw-to-filtered.js"></script>
 
 	</head>
 
@@ -27,10 +57,14 @@
 		<div id="qunit"></div>
 		<div id="qunit-fixture"></div>
 
-		<script src="https://code.jquery.com/qunit/qunit-2.0.1.js"></script>
+		<script src="https://code.jquery.com/qunit/qunit-2.26.0.js"></script>
 		<script>QUnit.config.hidepassed = false;</script>
 
 		<!-- Test Suites -->
+		<script src="editor.js"></script>
 		<script src="modules/time-shortcode.js"></script>
+		<script src="views/comment-boundary.js"></script>
+		<script src="avatars.js"></script>
+		<script src="utils/raw-to-filtered.js"></script>
 	</body>
 </html>

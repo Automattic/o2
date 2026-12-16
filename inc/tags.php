@@ -183,7 +183,9 @@ class o2_Tags extends o2_Terms_In_Comments {
 				$parent = $parent->parentNode;
 			}
 
-			$text = $textNode->nodeValue;
+			// DOMDocument decodes entities in nodeValue. Re-escape the text before
+			// adding trusted link markup and parsing the combined fragment again.
+			$text = htmlspecialchars( $textNode->nodeValue, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
 			$totalCount = 0;
 			foreach ( $tags as $tag ) {
@@ -203,7 +205,7 @@ class o2_Tags extends o2_Terms_In_Comments {
 				}
 
 				$count = 0;
-				$text = preg_replace( "/(^|\s|>|\()#$tag(($|\b|\s|<|\)))/", '$1' . $replacement . '$2', $text, -1, $count );
+				$text = preg_replace( "/(^|\s|>|&gt;|\()#$tag(($|\b|\s|<|\)))/", '$1' . $replacement . '$2', $text, -1, $count );
 				$totalCount += $count;
 			}
 
@@ -234,6 +236,20 @@ class o2_Tags extends o2_Terms_In_Comments {
 			$textNode->parentNode->removeChild( $textNode );
 		}
 
+		// libxml copies <!-- ... --> in attribute values out unescaped, so swap the brackets for random tokens and escape them after.
+		$swapped = false;
+		foreach ( $xpath->query( '//@*' ) as $attr ) {
+			if ( false !== strpos( $attr->value, '<!--' ) ) {
+				if ( ! $swapped ) {
+					$token   = bin2hex( random_bytes( 8 ) );
+					$lt      = "o2lt{$token}";
+					$gt      = "o2gt{$token}";
+					$swapped = true;
+				}
+				$attr->textContent = str_replace( array( '<', '>' ), array( $lt, $gt ), $attr->value );
+			}
+		}
+
 		$html = '';
 
 		// Sometime, DOMDocument will put things in the head instead of the body.
@@ -249,6 +265,10 @@ class o2_Tags extends o2_Terms_In_Comments {
 			}
 		}
 
+		if ( $swapped ) {
+			$html = str_replace( array( $lt, $gt ), array( '&lt;', '&gt;' ), $html );
+		}
+
 		return $html;
 	}
 
@@ -258,6 +278,10 @@ class o2_Tags extends o2_Terms_In_Comments {
 
 	function update_post_terms( $post_id, $post ) {
 		return $this->gather_all_tags( $post );
+	}
+
+	function content_terms( $post ) {
+		return o2_Tags::find_tags( $post->post_content, true );
 	}
 
 	function update_comment_terms( $comment_id, $comment ) {
