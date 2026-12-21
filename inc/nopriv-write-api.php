@@ -19,7 +19,7 @@ class o2_NoPriv_Write_API extends o2_API_Base {
 			}
 
 			// Check the nonce
-			$nonce = stripslashes( $_REQUEST['nonce'] );
+			$nonce = stripslashes( $_REQUEST['nonce'] ?? '' );
 			if ( ! wp_verify_nonce( $nonce, 'o2_nonce' ) ) {
 				self::die_failure( 'invalid_nonce', __( 'Invalid or expired nonce', 'o2' ) );
 			}
