@@ -88,7 +88,7 @@ o2.Utilities.phpToMoment = function( s ) {
 			case 'r': // RFC 2822 formatted date
 				m += 'ddd, DD MMM YYYY HH:MM:ss Z';
 				break;
-			case 'u': // Seconds since Unix Epoch
+			case 'U': // Seconds since Unix Epoch
 				m += 'X';
 				break;
 
