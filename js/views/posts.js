@@ -85,7 +85,7 @@ o2.Views.Posts = ( function( $ ) {
 					this.subviews[ postID ].updateOptions( { showComments: true } );
 				}
 
-				// Ok - now lets scroll to it
+				// Ok - now let's scroll to it
 				$( 'html, body' ).animate( {
 					scrollTop: domEl.offset().top - 50
 				}, 2000 );

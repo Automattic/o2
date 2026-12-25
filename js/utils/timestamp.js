@@ -83,10 +83,10 @@ o2.Utilities.phpToMoment = function( s ) {
 				m += 'Z';
 				break;
 			case 'c': // ISO-8601 date
-				m += 'YYYY-MM-DDTHH:MM:ssZ';
+				m += 'YYYY-MM-DDTHH:mm:ssZ';
 				break;
 			case 'r': // RFC 2822 formatted date
-				m += 'ddd, DD MMM YYYY HH:MM:ss Z';
+				m += 'ddd, DD MMM YYYY HH:mm:ss Z';
 				break;
 			case 'u': // Seconds since Unix Epoch
 				m += 'X';
