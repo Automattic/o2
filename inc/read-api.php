@@ -260,6 +260,31 @@ class o2_Read_API extends o2_API_Base {
 	}
 
 	/**
+	 * The post stati to query for a view.
+	 *
+	 * Trashed posts are included so that clients can take them off the page. Filtered views
+	 * only include them for users who can edit others' posts.
+	 *
+	 * @param array $query_vars The view's query vars.
+	 *
+	 * @return string[]
+	 */
+	public static function get_post_stati( $query_vars ) {
+		$post_stati  = array( 'publish' );
+		$is_filtered = (bool) array_diff( array_keys( $query_vars ), array( 'p', 'page_id', 'page', 'paged' ) );
+
+		if ( ! $is_filtered || current_user_can( 'edit_others_posts' ) ) {
+			$post_stati[] = 'trash';
+		}
+
+		if ( current_user_can( 'read_private_posts' ) ) {
+			$post_stati[] = 'private';
+		}
+
+		return $post_stati;
+	}
+
+	/**
 	 * Return an array of recent posts
 	 */
 	public static function get_posts() {
@@ -284,11 +309,6 @@ class o2_Read_API extends o2_API_Base {
 		// Add filters to posts query
 		add_filter( 'posts_where', 'o2_filter_posts_where' );
 
-		// Post stati
-		$post_stati = array( 'publish', 'trash' );
-		if ( current_user_can( 'read_private_posts' ) )
-			array_push( $post_stati, 'private' );
-
 		// Override post stati on $args as read is unauthenticated
 		$args = array();
 		if ( isset( $_REQUEST['queryVars'] ) && is_array( $_REQUEST['queryVars'] ) ) {
@@ -301,6 +321,7 @@ class o2_Read_API extends o2_API_Base {
 			$args               = array_filter( apply_filters( 'o2_sanitized_query_vars', $allowed ) );
 		}
 
+		$post_stati          = self::get_post_stati( $args );
 		$args['post_status'] = $post_stati;
 
 		$defaults = array(
