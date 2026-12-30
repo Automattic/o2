@@ -110,7 +110,6 @@ class o2_List_Creator {
 		}
 
 		$content = $this->preserve_text( $content );
-		$content = $this->unwrap_tags( $content );
 		$content_array = preg_split( '/(\r\n|\r|\n)/', $content );
 
 		$new_content_array = array();
@@ -194,7 +193,7 @@ class o2_List_Creator {
 		global $SyntaxHighlighter;
 
 		// First, so that every later step sees a tag as part of a single line.
-		$text = preg_replace_callback( '#<(?:!--.*?-->|[a-z/][^>]*>)#is', array( $this, 'preserve_line_breaks' ), $text );
+		$text = preg_replace_callback( '#<(?:!--.*?-->|/?[a-z][^>]*>)#is', array( $this, 'preserve_line_breaks' ), $text );
 
 		if ( false !== strpos( $text, '[' ) && is_a( $SyntaxHighlighter, 'SyntaxHighlighter' ) && $SyntaxHighlighter->shortcodes ) {
 			$shortcodes_regex = '#\[(' . join( '|', array_map( 'preg_quote', $SyntaxHighlighter->shortcodes ) ) . ')(?:\s|\]).*\[/\\1\]#s';
@@ -266,6 +265,7 @@ class o2_List_Creator {
 		$line_hash = self::hash_line( $content_line ); // note that we hash the entire content line to simplify the logic in on_ajax
 		$instance = $this->add_line_hash( $line_hash );
 
+		$item_text      = $this->unwrap_tags( $item_text );
 		$sanitized_text = wp_kses( $item_text, $this->allowed_tags_in_tasks );
 		$checkable_item = ( ( 'x' == $bullet ) || ( 'o' == $bullet ) );
 

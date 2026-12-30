@@ -196,6 +196,16 @@ class o2ChecklistsTest extends WP_UnitTestCase {
 		$this->assertSame( 3, substr_count( $this->list_creator->parse_lists( "o a < b\no two\no three" ), '<li' ) );
 	}
 
+	public function test_a_heart_does_not_join_tasks() {
+		$this->assertSame( 3, substr_count( $this->list_creator->parse_lists( "o i </3 mondays\no a -> b\no three" ), '<li' ) );
+	}
+
+	public function test_a_tag_outside_a_task_keeps_its_line_breaks() {
+		$link = "<a href=\"https://example.org/docs/\nintro\">docs</a>";
+
+		$this->assertStringContainsString( $link, $this->list_creator->parse_lists( "o one\n" . $link ) );
+	}
+
 	public function test_code_keeps_its_line_breaks() {
 		$GLOBALS['SyntaxHighlighter'] = new SyntaxHighlighter();
 		$code = "[code]<div\n  class=\"a\"\n>[/code]";
