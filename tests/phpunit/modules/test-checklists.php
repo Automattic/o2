@@ -169,6 +169,64 @@ class o2ChecklistsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * @dataProvider provide_wrapped_tags
+	 */
+	public function test_a_line_inside_a_tag_is_not_a_list_item( $content ) {
+		$this->assertStringNotContainsString( '<li', $this->list_creator->parse_lists( $content ) );
+	}
+
+	public static function provide_wrapped_tags() {
+		return array(
+			'LF'           => array( "<img alt=\"\nx photo\">" ),
+			'CRLF'         => array( "<img alt=\"\r\nx photo\">" ),
+			'CR'           => array( "<img alt=\"\rx photo\">" ),
+			'HTML comment' => array( "<!--\nx note\n-->" ),
+			'pre'          => array( "<pre\nclass=\"a\">\nx line\n</pre>" ),
+		);
+	}
+
+	public function test_a_wrapped_link_stays_in_its_task() {
+		$rendered = $this->list_creator->parse_lists( "o see <a\nhref=\"https://example.org/\">this</a>\no two" );
+
+		$this->assertSame( 2, substr_count( $rendered, '<li' ) );
+		$this->assertStringContainsString( '<a href="https://example.org/">this</a>', $rendered );
+	}
+
+	public function test_a_less_than_sign_does_not_join_tasks() {
+		$this->assertSame( 3, substr_count( $this->list_creator->parse_lists( "o a < b\no two\no three" ), '<li' ) );
+	}
+
+	public function test_a_heart_does_not_join_tasks() {
+		$this->assertSame( 3, substr_count( $this->list_creator->parse_lists( "o i </3 mondays\no a -> b\no three" ), '<li' ) );
+	}
+
+	public function test_a_tag_outside_a_task_keeps_its_line_breaks() {
+		$link = "<a href=\"https://example.org/docs/\nintro\">docs</a>";
+
+		$this->assertStringContainsString( $link, $this->list_creator->parse_lists( "o one\n" . $link ) );
+	}
+
+	public function test_code_keeps_its_line_breaks() {
+		$GLOBALS['SyntaxHighlighter'] = new SyntaxHighlighter();
+		$code = "[code]<div\n  class=\"a\"\n>[/code]";
+
+		$rendered = $this->list_creator->parse_lists( "o one\n" . $code );
+		unset( $GLOBALS['SyntaxHighlighter'] );
+
+		$this->assertStringContainsString( $code, $rendered );
+	}
+
+	public function test_updating_a_task_keeps_line_breaks_in_tags() {
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$image   = "<img\n  alt=\"a\">";
+		$post_id = $this->factory->post->create( array( 'post_content' => "o one\n" . $image ) );
+
+		$this->send_checklist_command( 'post', $post_id, 'o one', 'update', 'two' );
+
+		$this->assertSame( "o two\n" . $image, get_post( $post_id )->post_content );
+	}
+
+	/**
 	 * @dataProvider provide_object_types
 	 */
 	public function test_a_task_saved_inline_keeps_its_text_after_another_task_changes( $object_type ) {
