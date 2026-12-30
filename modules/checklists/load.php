@@ -110,6 +110,7 @@ class o2_List_Creator {
 		}
 
 		$content = $this->preserve_text( $content );
+		$content = $this->unwrap_tags( $content );
 		$content_array = preg_split( '/(\r\n|\r|\n)/', $content );
 
 		$new_content_array = array();
@@ -192,13 +193,34 @@ class o2_List_Creator {
 	function preserve_text( $text ) {
 		global $SyntaxHighlighter;
 
+		// First, so that every later step sees a tag as part of a single line.
+		$text = preg_replace_callback( '#<(?:!--.*?-->|[a-z/][^>]*>)#is', array( $this, 'preserve_line_breaks' ), $text );
+
 		if ( false !== strpos( $text, '[' ) && is_a( $SyntaxHighlighter, 'SyntaxHighlighter' ) && $SyntaxHighlighter->shortcodes ) {
 			$shortcodes_regex = '#\[(' . join( '|', array_map( 'preg_quote', $SyntaxHighlighter->shortcodes ) ) . ')(?:\s|\]).*\[/\\1\]#s';
 			$text = preg_replace_callback( $shortcodes_regex, array( $this, 'preserve_text_callback' ), $text );
 		}
 
 		if ( false !== strpos( $text, '<pre' ) ) {
-			$text = preg_replace_callback( '#<pre(?:\s|>).*</pre>#s', array( $this, 'preserve_text_callback' ), $text );
+			$text = preg_replace_callback( '#<pre(?:\s|>|\[preserved_text ).*</pre>#s', array( $this, 'preserve_text_callback' ), $text );
+		}
+
+		return $text;
+	}
+
+	/**
+	 * Preserves the line breaks inside a tag or an HTML comment.
+	 */
+	function preserve_line_breaks( $matches ) {
+		return preg_replace_callback( '/\r\n|\r|\n/', array( $this, 'preserve_text_callback' ), $matches[0] );
+	}
+
+	/**
+	 * Puts each tag on one line, leaving preserved blocks as they are.
+	 */
+	function unwrap_tags( $text ) {
+		foreach ( array( "\r\n", "\r", "\n" ) as $line_break ) {
+			$text = str_replace( $this->preserve_text_callback( array( $line_break ) ), ' ', $text );
 		}
 
 		return $text;
